@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RAG Document Q&A System</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📚</text></svg>">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        .card {
+            background: white;
+            border-radius: 10px;
+            padding: 30px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+        }
+
+        h1 {
+            color: white;
+            text-align: center;
+            margin-bottom: 30px;
+            grid-column: 1 / -1;
+            font-size: 2.5em;
+        }
+
+        h2 {
+            color: #667eea;
+            margin-bottom: 20px;
+            border-bottom: 2px solid #667eea;
+            padding-bottom: 10px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: 600;
+        }
+
+        input[type="text"],
+        input[type="file"],
+        textarea {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 5px;
+            font-size: 14px;
+            transition: border-color 0.3s;
+        }
+
+        input[type="text"]:focus,
+        textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        textarea {
+            resize: vertical;
+            min-height: 120px;
+            font-family: 'Courier New', monospace;
+        }
+
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 5px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            width: 100%;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        .status {
+            padding: 12px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+            display: none;
+        }
+
+        .status.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+            display: block;
+        }
+
+        .status.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+            display: block;
+        }
+
+        .response-box {
+            background: #f5f5f5;
+            padding: 15px;
+            border-radius: 5px;
+            border-left: 4px solid #667eea;
+            margin-top: 20px;
+        }
+
+        .response-box h3 {
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+
+        .response-box p {
+            color: #333;
+            line-height: 1.6;
+            word-wrap: break-word;
+        }
+
+        .documents-list {
+            background: #f9f9f9;
+            border-radius: 5px;
+            padding: 15px;
+            margin-top: 20px;
+        }
+
+        .document-item {
+            background: white;
+            padding: 10px;
+            margin-bottom: 8px;
+            border-radius: 3px;
+            border-left: 3px solid #667eea;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            color: #667eea;
+        }
+
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            margin: 10px auto;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .checkbox-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        input[type="checkbox"] {
+            width: auto;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                grid-template-columns: 1fr;
+            }
+
+            h1 {
+                font-size: 1.8em;
+            }
+        }
+    </style>
+</head>
+<body>
+    <h1>📚 RAG Document Q&A System</h1>
+
+    <div class="container">
+        <!-- Upload Section -->
+        <div class="card">
+            <h2>📤 Upload Documents</h2>
+            <div id="uploadStatus" class="status"></div>
+            
+            <div class="form-group">
+                <label for="fileInput">Select PDF Files:</label>
+                <input type="file" id="fileInput" multiple accept=".pdf">
+            </div>
+
+            <button onclick="uploadDocuments()">Upload PDFs</button>
+
+            <div id="uploadLoading" class="loading">
+                <div class="spinner"></div>
+                <p>Uploading...</p>
+            </div>
+
+            <div id="documentsList"></div>
+        </div>
+
+        <!-- Query Section -->
+        <div class="card">
+            <h2>🔍 Ask Questions</h2>
+            <div id="queryStatus" class="status"></div>
+            
+            <div class="form-group">
+                <label for="queryInput">Your Question:</label>
+                <textarea id="queryInput" placeholder="Ask a question about your documents..."></textarea>
+            </div>
+
+            <div class="form-group checkbox-group">
+                <input type="checkbox" id="useSourceDocs">
+                <label for="useSourceDocs" style="margin-bottom: 0;">Include source documents</label>
+            </div>
+
+            <button onclick="submitQuery()">Get Answer</button>
+
+            <div id="queryLoading" class="loading">
+                <div class="spinner"></div>
+                <p>Processing your question...</p>
+            </div>
+
+            <div id="answerBox"></div>
+        </div>
+
+        <!-- History Section -->
+        <div class="card">
+            <h2>📝 Conversation History</h2>
+            <button onclick="loadHistory()" style="margin-bottom: 20px;">Refresh History</button>
+            <div id="historyBox"></div>
+            <button onclick="clearHistory()" style="background: #dc3545; margin-top: 20px;">Clear History</button>
+        </div>
+
+        <!-- System Info -->
+        <div class="card">
+            <h2>ℹ️ System Status</h2>
+            <div id="healthStatus"></div>
+            <button onclick="checkHealth()" style="margin-top: 20px;">Check Status</button>
+        </div>
+    </div>
+
+    <script>
+        // Determine API URL dynamically (works for both localhost and remote access)
+        const API_URL = window.location.origin;
+
+        async function uploadDocuments() {
+            const fileInput = document.getElementById('fileInput');
+            const files = fileInput.files;
+
+            if (files.length === 0) {
+                showStatus('uploadStatus', 'Please select at least one file', 'error');
+                return;
+            }
+
+            const formData = new FormData();
+            for (let file of files) {
+                formData.append('files', file);
+            }
+
+            showLoading('uploadLoading', true);
+
+            try {
+                const response = await fetch(`${API_URL}/upload`, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    showStatus('uploadStatus', data.message, 'success');
+                    fileInput.value = '';
+                    loadDocuments();
+                } else {
+                    showStatus('uploadStatus', data.detail || 'Upload failed', 'error');
+                }
+            } catch (error) {
+                showStatus('uploadStatus', `Error: ${error.message}`, 'error');
+            } finally {
+                showLoading('uploadLoading', false);
+            }
+        }
+
+        async function submitQuery() {
+            const query = document.getElementById('queryInput').value;
+            const useSourceDocs = document.getElementById('useSourceDocs').checked;
+
+            if (!query.trim()) {
+                showStatus('queryStatus', 'Please enter a question', 'error');
+                return;
+            }
+
+            showLoading('queryLoading', true);
+
+            try {
+                const response = await fetch(`${API_URL}/query`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        query: query,
+                        use_source_docs: useSourceDocs
+                    })
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    displayAnswer(data);
+                    showStatus('queryStatus', 'Answer generated successfully', 'success');
+                } else {
+                    showStatus('queryStatus', data.detail || 'Query failed', 'error');
+                }
+            } catch (error) {
+                showStatus('queryStatus', `Error: ${error.message}`, 'error');
+            } finally {
+                showLoading('queryLoading', false);
+            }
+        }
+
+        async function loadDocuments() {
+            try {
+                const response = await fetch(`${API_URL}/documents`);
+                const data = await response.json();
+
+                let html = '<div class="documents-list"><strong>Uploaded Documents:</strong>';
+                if (data.count === 0) {
+                    html += '<p style="color: #999; margin-top: 10px;">No documents uploaded yet</p>';
+                } else {
+                    data.documents.forEach(doc => {
+                        html += `<div class="document-item">${doc}</div>`;
+                    });
+                }
+                html += '</div>';
+
+                document.getElementById('documentsList').innerHTML = html;
+            } catch (error) {
+                console.error('Error loading documents:', error);
+            }
+        }
+
+        async function loadHistory() {
+            try {
+                const response = await fetch(`${API_URL}/conversation-history`);
+                const data = await response.json();
+
+                let html = '<strong>Recent Conversations:</strong>';
+                if (data.history.length === 0) {
+                    html += '<p style="color: #999; margin-top: 10px;">No conversation history yet</p>';
+                } else {
+                    data.history.forEach((item, index) => {
+                        html += `
+                            <div class="response-box" style="margin-bottom: 10px;">
+                                <h4>Query ${index + 1}</h4>
+                                <p><strong>Q:</strong> ${item.query}</p>
+                                <p><strong>A:</strong> ${item.answer}</p>
+                                <p style="font-size: 0.85em; color: #999;">${new Date(item.timestamp).toLocaleString()}</p>
+                            </div>
+                        `;
+                    });
+                }
+
+                document.getElementById('historyBox').innerHTML = html;
+            } catch (error) {
+                console.error('Error loading history:', error);
+            }
+        }
+
+        async function clearHistory() {
+            if (!confirm('Are you sure you want to clear conversation history?')) return;
+
+            try {
+                await fetch(`${API_URL}/conversation-history`, {
+                    method: 'DELETE'
+                });
+                loadHistory();
+            } catch (error) {
+                console.error('Error clearing history:', error);
+            }
+        }
+
+        async function checkHealth() {
+            try {
+                const response = await fetch(`${API_URL}/health`);
+                const data = await response.json();
+
+                const status = data.rag_initialized 
+                    ? '✅ RAG System Ready'
+                    : '⚠️ Waiting for documents';
+
+                document.getElementById('healthStatus').innerHTML = `
+                    <div class="response-box">
+                        <p><strong>Status:</strong> ${data.status.toUpperCase()}</p>
+                        <p><strong>RAG Initialized:</strong> ${status}</p>
+                    </div>
+                `;
+            } catch (error) {
+                document.getElementById('healthStatus').innerHTML = `
+                    <div class="response-box" style="border-left-color: #dc3545;">
+                        <p style="color: #dc3545;"><strong>Error:</strong> Cannot connect to API</p>
+                    </div>
+                `;
+            }
+        }
+
+        function displayAnswer(data) {
+            let html = `
+                <div class="response-box">
+                    <h3>Answer:</h3>
+                    <p>${data.answer}</p>
+            `;
+
+            if (data.sources && data.sources.length > 0) {
+                html += '<h3 style="margin-top: 15px;">Sources:</h3>';
+                data.sources.forEach(source => {
+                    html += `<p style="font-size: 0.9em;">📄 ${source}</p>`;
+                });
+            }
+
+            html += '</div>';
+            document.getElementById('answerBox').innerHTML = html;
+        }
+
+        function showStatus(elementId, message, type) {
+            const element = document.getElementById(elementId);
+            element.textContent = message;
+            element.className = `status ${type}`;
+            setTimeout(() => {
+                element.className = 'status';
+            }, 5000);
+        }
+
+        function showLoading(elementId, show) {
+            document.getElementById(elementId).style.display = show ? 'block' : 'none';
+        }
+
+        // Load documents and history on page load
+        window.onload = () => {
+            loadDocuments();
+            loadHistory();
+            checkHealth();
+        };
+    </script>
+</body>
+</html>

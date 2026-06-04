@@ -1,0 +1,13 @@
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+chroma_db/
+data/
+
+.env
+
+.vscode/
+
+*.log
